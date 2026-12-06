@@ -6,26 +6,93 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Expenses Tracker</title>
     <script>
-    function loadExpenses() {
-        let expenseslist = document.getElementById("expenses-list");
-         expenseslist.innerHTML="";
-        fetch("/expenses")
-            .then(response => response.json())
-            .then(data => {
-                for (let i = 0; i < data.length; i++) {
-                    let ex = data[i];
-                    let li = document.createElement("li");
-                    li.textContent = `${ex.name} - $${ex.amount} - ${ex.date} - ${ex.category} - ${ex.description}`;
-                    expenseslist.appendChild(li);
-                }
-            })
-    }
-    window.onload = loadExpenses;
-</script>
+        function loadExpenses() {
+            let expensesList = document.getElementById("expenses-list");
+            expensesList.innerHTML = "";
+
+            fetch("/expenses")
+                .then(response => response.json())
+                .then(data => {
+                    for (let i = 0; i < data.length; i++) {
+                        let ex = data[i];
+                        let li = document.createElement("li");
+                        li.textContent = `${ex.name} - $${ex.amount} - ${ex.date} - ${ex.category} - ${ex.description} `;
+
+                        let deleteButton = document.createElement("button");
+                        deleteButton.textContent = "Delete";
+                        deleteButton.onclick = function () {
+                            deleteExpense(ex.id);
+                        };
+
+                        li.appendChild(deleteButton);
+                        expensesList.appendChild(li);
+                    }
+                });
+
+            fetch("/expenses/total")
+                .then(response => response.json())
+                .then(total => {
+                    document.getElementById("total").textContent = `Total: $${total.toFixed(2)}`;
+                });
+        }
+
+        function addExpense() {
+            let name = document.getElementById("name").value;
+            let amount = Number(document.getElementById("amount").value);
+
+            if (name === "" || isNaN(amount) || amount <= 0) {
+                alert("Please enter a name and an amount above 0.");
+                return;
+            }
+
+            let expense = {
+                name: name,
+                amount: amount,
+                date: document.getElementById("date").value,
+                category: document.getElementById("category").value,
+                description: document.getElementById("description").value
+            };
+
+            fetch("/expenses", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(expense)
+            }).then(() => {
+                document.getElementById("name").value = "";
+                document.getElementById("amount").value = "";
+                document.getElementById("date").value = "";
+                document.getElementById("description").value = "";
+                loadExpenses();
+            });
+        }
+
+        function deleteExpense(id) {
+            fetch(`/expenses/${id}`, { method: "DELETE" })
+                .then(() => loadExpenses());
+        }
+
+        window.onload = loadExpenses;
+    </script>
 </head>
 
 <body>
     <h1>Expenses Tracker</h1>
+
+    <input type="text" id="name" placeholder="Name">
+    <input type="number" id="amount" placeholder="Amount">
+    <input type="date" id="date">
+    <select id="category">
+        <option>Food</option>
+        <option>Transport</option>
+        <option>Study</option>
+        <option>Entertainment</option>
+        <option>Other</option>
+    </select>
+    <input type="text" id="description" placeholder="Description">
+    <button id="add" onclick="addExpense()">Add</button>
+
+    <p id="total"></p>
+
     <ul id="expenses-list">
     </ul>
 </body>
