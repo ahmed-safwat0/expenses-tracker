@@ -4,40 +4,218 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Expenses Tracker</title>
-    <script>
-        function loadExpenses() {
-            let expensesList = document.getElementById("expenses-list");
-            expensesList.innerHTML = "";
+    <title>Expense Notebook</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Patrick+Hand&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --desk: #5a4332;
+            --paper: #fffdf4;
+            --ink: #2b2f45;
+            --rule: #cfdcea;
+            --margin: #e48d8d;
+            --accent: #2f4a8a;
+            --muted: #6b6f85;
+        }
 
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            padding: 32px 16px 64px;
+            background: var(--desk);
+            color: var(--ink);
+            font-family: "Patrick Hand", "Segoe Print", "Bradley Hand", "Comic Sans MS", cursive;
+            font-size: 18px;
+        }
+
+        .notebook { max-width: 680px; margin: 0 auto; }
+
+        h1 { color: #f6ecd8; font-size: 2.6rem; font-weight: normal; margin: 0 0 4px; text-align: center; }
+        .total { color: #f6ecd8; text-align: center; font-size: 1.3rem; margin: 0 0 28px; }
+
+        .page {
+            position: relative;
+            background: var(--paper);
+            border-radius: 4px 10px 10px 4px;
+            box-shadow: 0 6px 14px rgba(0, 0, 0, .35);
+            padding: 22px 22px 18px 76px;
+            margin-bottom: 26px;
+        }
+        .page:nth-child(odd) { transform: rotate(-.3deg); }
+        .page:nth-child(even) { transform: rotate(.35deg); }
+
+        /* binding holes and red margin line */
+        .page::before {
+            content: "";
+            position: absolute; left: 14px; top: 0; bottom: 0; width: 16px;
+            background: radial-gradient(circle, var(--desk) 5px, transparent 6px) 0 0 / 16px 44px repeat-y;
+        }
+        .page::after {
+            content: "";
+            position: absolute; left: 56px; top: 0; bottom: 0; width: 2px;
+            background: var(--margin); opacity: .7;
+        }
+
+        .page h2 {
+            margin: 0 0 6px;
+            font-size: 1.7rem;
+            font-weight: normal;
+            border-bottom: 2px solid var(--ink);
+            padding-bottom: 2px;
+        }
+
+        .entry {
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+            padding: 6px 0;
+            border-bottom: 1px solid var(--rule);
+        }
+        .entry .main { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+        .entry .desc { color: var(--muted); font-size: .9rem; }
+        .tag { font-size: .8rem; border: 1px solid var(--ink); border-radius: 10px; padding: 0 8px; }
+        .amount { min-width: 72px; text-align: right; }
+        .del {
+            background: none; border: none; color: #b33a3a;
+            font: inherit; font-size: 1.3rem; line-height: 1; cursor: pointer;
+        }
+        .del:hover { color: #e00; }
+        .day { text-align: right; margin-top: 8px; }
+        .empty { color: #f6ecd8; text-align: center; opacity: .8; }
+
+        /* the "new entry" page */
+        .form { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 12px 16px; }
+        .span2 { grid-column: span 2; }
+        input, select {
+            width: 100%;
+            font: inherit; color: inherit;
+            background: transparent;
+            border: none; border-bottom: 1.5px solid var(--ink);
+            padding: 4px 2px;
+        }
+        input:focus-visible, select:focus-visible, button:focus-visible {
+            outline: 2px solid var(--accent); outline-offset: 2px;
+        }
+        #add {
+            grid-column: 1 / -1; justify-self: end;
+            font: inherit; color: #fff; background: var(--accent);
+            border: none; border-radius: 6px; padding: 6px 22px; cursor: pointer;
+        }
+
+        @media (max-width: 560px) {
+            .form { grid-template-columns: 1fr 1fr; }
+            .form input:first-child { grid-column: 1 / -1; }
+            .page { padding-left: 62px; }
+            .page::after { left: 44px; }
+        }
+    </style>
+</head>
+
+<body>
+    <div class="notebook">
+        <h1>Expense Notebook</h1>
+        <p class="total" id="total"></p>
+
+        <section class="page">
+            <h2>New entry</h2>
+            <div class="form">
+                <input type="text" id="name" placeholder="What did you buy?">
+                <input type="number" id="amount" min="0" step="0.01" placeholder="Amount">
+                <input type="date" id="date">
+                <select id="category">
+                    <option>Food</option>
+                    <option>Transport</option>
+                    <option>Study</option>
+                    <option>Entertainment</option>
+                    <option>Other</option>
+                </select>
+                <input type="text" id="description" class="span2" placeholder="Note (optional)">
+                <button id="add" onclick="addExpense()">Add to notebook</button>
+            </div>
+        </section>
+
+        <div id="pages"></div>
+    </div>
+
+    <script>
+        function make(tag, className, text) {
+            let el = document.createElement(tag);
+            if (className) el.className = className;
+            if (text !== undefined) el.textContent = text;
+            return el;
+        }
+
+        function prettyDate(iso) {
+            if (!iso) return "Undated";
+            let [y, m, d] = iso.split("-").map(Number);
+            return new Date(y, m - 1, d).toLocaleDateString("en-US",
+                { weekday: "short", month: "long", day: "numeric", year: "numeric" });
+        }
+
+        function today() {
+            let d = new Date();
+            return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+        }
+
+        function loadExpenses() {
             fetch("/expenses")
                 .then(response => response.json())
                 .then(data => {
-                    for (let i = 0; i < data.length; i++) {
-                        let ex = data[i];
-                        let li = document.createElement("li");
-                        li.textContent = `${ex.name} - $${ex.amount} - ${ex.date} - ${ex.category} - ${ex.description} `;
+                    let pages = document.getElementById("pages");
+                    pages.innerHTML = "";
 
-                        let deleteButton = document.createElement("button");
-                        deleteButton.textContent = "Delete";
-                        deleteButton.onclick = function () {
-                            deleteExpense(ex.id);
-                        };
+                    // group the expenses by date: one page per date
+                    let byDate = {};
+                    for (let ex of data) {
+                        let key = ex.date || "";
+                        if (!byDate[key]) byDate[key] = [];
+                        byDate[key].push(ex);
+                    }
 
-                        li.appendChild(deleteButton);
-                        expensesList.appendChild(li);
+                    // newest page first, undated last
+                    let dates = Object.keys(byDate).sort().reverse();
+
+                    if (dates.length === 0) {
+                        pages.appendChild(make("p", "empty", "No pages yet. Write your first entry above."));
+                    }
+
+                    for (let date of dates) {
+                        let page = make("section", "page");
+                        page.appendChild(make("h2", "", prettyDate(date)));
+                        let sum = 0;
+
+                        for (let ex of byDate[date]) {
+                            sum += ex.amount;
+                            let row = make("div", "entry");
+
+                            let main = make("div", "main");
+                            main.appendChild(make("span", "name", ex.name));
+                            if (ex.description) main.appendChild(make("div", "desc", ex.description));
+
+                            let del = make("button", "del", "×");
+                            del.title = "Delete";
+                            del.onclick = () => deleteExpense(ex.id);
+
+                            row.append(main, make("span", "tag", ex.category),
+                                make("span", "amount", "$" + ex.amount.toFixed(2)), del);
+                            page.appendChild(row);
+                        }
+
+                        page.appendChild(make("div", "day", "Day total: $" + sum.toFixed(2)));
+                        pages.appendChild(page);
                     }
                 });
 
             fetch("/expenses/total")
                 .then(response => response.json())
                 .then(total => {
-                    document.getElementById("total").textContent = `Total: $${total.toFixed(2)}`;
+                    document.getElementById("total").textContent = "Total spent: $" + total.toFixed(2);
                 });
         }
 
         function addExpense() {
-            let name = document.getElementById("name").value;
+            let name = document.getElementById("name").value.trim();
             let amount = Number(document.getElementById("amount").value);
 
             if (name === "" || isNaN(amount) || amount <= 0) {
@@ -60,41 +238,21 @@
             }).then(() => {
                 document.getElementById("name").value = "";
                 document.getElementById("amount").value = "";
-                document.getElementById("date").value = "";
                 document.getElementById("description").value = "";
                 loadExpenses();
             });
         }
 
         function deleteExpense(id) {
-            fetch(`/expenses/${id}`, { method: "DELETE" })
+            fetch("/expenses/" + id, { method: "DELETE" })
                 .then(() => loadExpenses());
         }
 
-        window.onload = loadExpenses;
+        window.onload = function () {
+            document.getElementById("date").value = today();
+            loadExpenses();
+        };
     </script>
-</head>
-
-<body>
-    <h1>Expenses Tracker</h1>
-
-    <input type="text" id="name" placeholder="Name">
-    <input type="number" id="amount" placeholder="Amount">
-    <input type="date" id="date">
-    <select id="category">
-        <option>Food</option>
-        <option>Transport</option>
-        <option>Study</option>
-        <option>Entertainment</option>
-        <option>Other</option>
-    </select>
-    <input type="text" id="description" placeholder="Description">
-    <button id="add" onclick="addExpense()">Add</button>
-
-    <p id="total"></p>
-
-    <ul id="expenses-list">
-    </ul>
 </body>
 
 </html>
