@@ -4,38 +4,36 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.PostMapping;
-import java.util.ArrayList;
+import java.util.List;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
-import java.util.LinkedHashMap;
 
 
 @RestController
 public class ExpensesController {
-    private LinkedHashMap<Integer, Expense> expenses;
+    private final ExpensesRepo Repo;
 
-    public ExpensesController() {
-        this.expenses = new LinkedHashMap<>();
+    public ExpensesController(ExpensesRepo Repo) {
+        this.Repo = Repo;
     }
 
     @GetMapping("/expenses")
-    public ArrayList<Expense> getExpenses() {
-        return new ArrayList<>(expenses.values());
+    public List<Expense> getExpenses() {
+        return Repo.findAll();
     }
     @GetMapping("/expenses/total")
     public double getTotalExpenses() {
-        return expenses.values().stream().mapToDouble(Expense::getAmount).sum();
+        return Repo.findAll().stream().mapToDouble(Expense::getAmount).sum();
     }
     
 
     @PostMapping("/expenses")
     public Expense addExpense(@RequestBody Expense expense) {
-        expenses.put(expense.getId(), expense);
-        return expense;
+        return Repo.save(expense);
     }
 
     @DeleteMapping("/expenses/{id}")
     public void deleteExpense(@PathVariable int id) {
-        expenses.remove(id);
+        Repo.deleteById(id);
     }
 }

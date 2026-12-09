@@ -1,13 +1,23 @@
 package com.example.expenses_tracker;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
+
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+
+@Entity 
 public class Expense {
     private String name;
     private double amount;
     private String date;
     private String category;
     private String description;
+    @Id 
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @JsonProperty(access = JsonProperty.Access.READ_ONLY)
     private int id;
-    private static int nextId = 0;
 
     public Expense(String name, double amount, String date, String category, String description) {
         this.name = name;
@@ -15,7 +25,9 @@ public class Expense {
         this.date = date;
         this.category = category;
         this.description = description;
-        this.id = Expense.nextId++;
+    }
+    public Expense() {
+        // Default constructor for JPA
     }
 
     public String getName() {
